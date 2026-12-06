@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- 严格安全策略：禁止一切外部网络请求、禁止外部脚本和字体 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'self' data:;" />
+  <title>Prompt Vault · 私密问题队列</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-hover: #263349;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --danger: #f43f5e;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --code-bg: #0b1120;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 24px 16px 64px;
+    }
+
+    /* 顶部栏 */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge-secure {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--success);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      font-weight: 500;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* 按钮体系 */
+    button {
+      font-family: inherit;
+      font-size: 0.85rem;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    button:hover { background: var(--panel-hover); border-color: #475569; }
+    button:active { transform: translateY(1px); }
+
+    button.primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+
+    button.danger {
+      color: #fecdd3;
+      border-color: rgba(244, 63, 94, 0.35);
+      background: rgba(244, 63, 94, 0.1);
+    }
+    button.danger:hover { background: rgba(244, 63, 94, 0.2); }
+
+    button.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    /* 输入区 */
+    .composer {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 24px;
+    }
+
+    .composer-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .format-switch {
+      display: inline-flex;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .format-switch button {
+      border: none;
+      background: transparent;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .format-switch button.active {
+      background: var(--panel);
+      color: var(--accent);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      resize: vertical;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.92rem;
+      line-height: 1.55;
+      outline: none;
+    }
+
+    textarea:focus { border-color: var(--accent); }
+
+    .composer-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .hint { font-size: 0.8rem; color: var(--muted); }
+
+    /* 队列列表 */
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .list-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+
+    .queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      transition: border-color 0.15s, transform 0.15s, opacity 0.15s;
+    }
+
+    .card.dragging {
+      opacity: 0.45;
+      border-style: dashed;
+      border-color: var(--accent);
+    }
+
+    .card.drag-over {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    .card-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.6);
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .drag-handle {
+      cursor: grab;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      user-select: none;
+      color: var(--muted);
+    }
+    .drag-handle:active { cursor: grabbing; }
+
+    .order-num {
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 0.9rem;
+    }
+
+    .tag {
+      font-size: 0.72rem;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .tag.text {
+      background: rgba(148, 163, 184, 0.12);
+      color: #cbd5e1;
+      border-color: rgba(148, 163, 184, 0.25);
+    }
+
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .card-actions button {
+      padding: 4px 9px;
+      font-size: 0.78rem;
+    }
+
+    /* 内容展示 */
+    .card-body {
+      font-size: 0.94rem;
+      word-break: break-word;
+    }
+
+    .plain-content {
+      white-space: pre-wrap;
+      margin: 0;
+      font-family: inherit;
+    }
+
+    .raw-content {
+      white-space: pre-wrap;
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.86rem;
+      background: var(--code-bg);
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    /* Markdown 渲染样式 */
+    .md-content h1, .md-content h2, .md-content h3 { margin: 0.6em 0 0.35em; line-height: 1.3; }
+    .md-content h1 { font-size: 1.25rem; }
+    .md-content h2 { font-size: 1.1rem; }
+    .md-content h3 { font-size: 1rem; }
+    .md-content p { margin: 0.45em 0; }
+    .md-content ul, .md-content ol { margin: 0.4em 0; padding-left: 1.4em; }
+    .md-content blockquote {
+      margin: 0.5em 0;
+      padding: 4px 12px;
+      border-left: 3px solid var(--accent);
+      background: rgba(56, 189, 248, 0.06);
+      color: #cbd5e1;
+    }
+    .md-content code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: var(--code-bg);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.86em;
+      color: #7dd3fc;
+    }
+    .md-content pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 0.6em 0;
+    }
+    .md-content pre code {
+      background: transparent;
+      padding: 0;
+      color: #e2e8f0;
+    }
+    .md-content a { color: var(--accent); text-decoration: underline; }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      color: var(--muted);
+    }
+
+    /* 弹窗与锁屏 */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.88);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .overlay.show { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+    }
+
+    .modal h3 { margin: 0 0 8px; font-size: 1.15rem; }
+    .modal p { margin: 0 0 14px; font-size: 0.86rem; color: var(--muted); }
+
+    .modal input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    .modal input:focus { border-color: var(--accent); }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    /* Toast 提示 */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+    .toast.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast button {
+      padding: 2px 8px;
+      font-size: 0.78rem;
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>
+          Prompt Vault
+          <span class="badge-secure" id="securityBadge">纯本地离线 · 零上传</span>
+        </h1>
+        <p>Gemini 额度冷却期问题暂存队列（支持文本 / Markdown、拖拽排序与本地加密）</p>
+      </div>
+      <div class="header-actions">
+        <button id="btnToggleLockModal" title="设置或管理本地加密密码">🔒 密码保护</button>
+        <button id="btnLockNow" style="display:none;" title="立即锁定页面并清除内存明文">🛡️ 立即锁定</button>
+        <button id="btnExport" title="导出 JSON 备份到本地">📤 导出</button>
+        <button id="btnImport" title="从 JSON 备份恢复">📥 导入</button>
+        <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;" />
+        <button id="btnClearAll" class="danger" title="彻底清空所有记录">🗑️ 清空</button>
+      </div>
+    </header>
+
+    <!-- 问题输入区 -->
+    <section class="composer">
+      <div class="composer-toolbar">
+        <div class="format-switch">
+          <button type="button" id="fmtMarkdown" class="active">Markdown 格式</button>
+          <button type="button" id="fmtText">纯文本格式</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" id="btnPaste">📋 从剪贴板粘贴</button>
+          <button type="button" id="btnClearInput">🧹 清空输入</button>
+        </div>
+      </div>
+      <textarea id="promptInput" placeholder="在这里输入或粘贴下次要问 Gemini 的问题（支持 Ctrl/Cmd + Enter 快速保存）..."></textarea>
+      <div class="composer-footer">
+        <span class="hint" id="editHint">提示：支持拖拽卡片左侧把手或点击上下箭头调整提问顺序</span>
+        <div style="display:flex; gap:8px;">
+          <button type="button" id="btnCancelEdit" style="display:none;">取消编辑</button>
+          <button type="button" id="btnSavePrompt" class="primary">➕ 存入问题队列</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 问题队列列表 -->
+    <section>
+      <div class="list-header">
+        <h2>待问队列（<span id="countNum">0</span>）</h2>
+        <span class="hint">复制按钮默认复制原始文本 / Markdown 源码，方便直接粘贴给 Gemini</span>
+      </div>
+      <div id="queueList" class="queue-list"></div>
+    </section>
+  </div>
+
+  <!-- 锁屏解锁弹窗 -->
+  <div id="unlockOverlay" class="overlay">
+    <div class="modal">
+      <h3>🔐 本地保险库已锁定</h3>
+      <p>当前数据已使用 AES-256-GCM 加密保存在本地，请输入密码解锁查看。</p>
+      <input type="password" id="unlockPassword" placeholder="输入解锁密码" autocomplete="current-password" />
+      <div class="modal-actions">
+        <button id="btnUnlockReset" class="danger" title="忘记密码时可清空本地加密数据重置">忘记密码/重置</button>
+        <button id="btnUnlockSubmit" class="primary">解锁进入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置/修改密码弹窗 -->
+  <div id="passwordModal" class="overlay">
+    <div class="modal">
+      <h3 id="pwdModalTitle">🔒 设置本地加密密码</h3>
+      <p id="pwdModalDesc">启用后，所有问题会先在浏览器本地加密再写入存储，刷新页面需输入密码才能查看。</p>
+      <input type="password" id="newPasswordInput" placeholder="输入新密码（留空并确认可取消密码保护）" autocomplete="new-password" />
+      <input type="password" id="confirmPasswordInput" placeholder="再次输入新密码确认" autocomplete="new-password" />
+      <div class="modal-actions">
+        <button id="btnClosePwdModal">取消</button>
+        <button id="btnSavePwd" class="primary">确认保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 通知 -->
+  <div id="toast" class="toast">
+    <span id="toastMsg"></span>
+    <button id="toastUndo" style="display:none;">撤销</button>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'gemini_prompt_vault_v1';
+
+      // 应用状态（仅存于内存）
+      let items = [];
+      let activeFormat = 'markdown'; // 'markdown' | 'text'
+      let editingId = null;
+      let sessionPassword = null; // 启用密码保护时的内存密钥原文
+      let dragFromIndex = null;
+      let lastDeleted = null;
+      let toastTimer = null;
+
+      // DOM 引用
+      const promptInput = document.getElementById('promptInput');
+      const fmtMarkdown = document.getElementById('fmtMarkdown');
+      const fmtText = document.getElementById('fmtText');
+      const btnPaste = document.getElementById('btnPaste');
+      const btnClearInput = document.getElementById('btnClearInput');
+      const btnSavePrompt = document.getElementById('btnSavePrompt');
+      const btnCancelEdit = document.getElementById('btnCancelEdit');
+      const editHint = document.getElementById('editHint');
+      const queueList = document.getElementById('queueList');
+      const countNum = document.getElementById('countNum');
+      const securityBadge = document.getElementById('securityBadge');
+
+      const btnToggleLockModal = document.getElementById('btnToggleLockModal');
+      const btnLockNow = document.getElementById('btnLockNow');
+      const btnExport = document.getElementById('btnExport');
+      const btnImport = document.getElementById('btnImport');
+      const importFileInput = document.getElementById('importFileInput');
+      const btnClearAll = document.getElementById('btnClearAll');
+
+      const unlockOverlay = document.getElementById('unlockOverlay');
+      const unlockPassword = document.getElementById('unlockPassword');
+      const btnUnlockSubmit = document.getElementById('btnUnlockSubmit');
+      const btnUnlockReset = document.getElementById('btnUnlockReset');
+
+      const passwordModal = document.getElementById('passwordModal');
+      const newPasswordInput = document.getElementById('newPasswordInput');
+      const confirmPasswordInput = document.getElementById('confirmPasswordInput');
+      const btnClosePwdModal = document.getElementById('btnClosePwdModal');
+      const btnSavePwd = document.getElementById('btnSavePwd');
+
+      const toastEl = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      const toastUndo = document.getElementById('toastUndo');
+
+      // ---------- 工具函数 ----------
+      function showToast(msg, undoCallback = null) {
+        toastMsg.textContent = msg;
+        if (undoCallback) {
+          toastUndo.style.display = 'inline-flex';
+          toastUndo.onclick = () => {
+            undoCallback();
+            toastEl.classList.remove('show');
+          };
+        } else {
+          toastUndo.style.display = 'none';
+          toastUndo.onclick = null;
+        }
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('show');
+        }, undoCallback ? 5000 : 2400);
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // 零依赖、防 XSS 的轻量级 Markdown 渲染器
+      function renderMarkdownSafe(raw) {
+        let text = escapeHtml(raw.replace(/\r\n/g, '\n'));
+
+        // 提取代码块防止内部语法被误解析
+        const codeBlocks = [];
+        text = text.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+          const idx = codeBlocks.length;
+          codeBlocks.push(`<pre><code>${code.replace(/\n$/, '')}</code></pre>`);
+          return `@@CODEBLOCK_${idx}@@`;
+        });
+
+        // 提取行内代码
+        const inlineCodes = [];
+        text = text.replace(/`([^`\n]+)`/g, (_, code) => {
+          const idx = inlineCodes.length;
+          inlineCodes.push(`<code>${code}</code>`);
+          return `@@INLINECODE_${idx}@@`;
+        });
+
+        // 逐行处理块级元素
+        const lines = text.split('\n');
+        const out = [];
+        let inUl = false;
+        let inOl = false;
+
+        const closeLists = () => {
+          if (inUl) { out.push('</ul>'); inUl = false; }
+          if (inOl) { out.push('</ol>'); inOl = false; }
+        };
+
+        for (let line of lines) {
+          if (/^@@CODEBLOCK_\d+@@$/.test(line.trim())) {
+            closeLists();
+            out.push(line.trim());
+            continue;
+          }
+          const hMatch = line.match(/^(#{1,3})\s+(.+)$/);
+          if (hMatch) {
+            closeLists();
+            const level = hMatch[1].length;
+            out.push(`<h${level}>${formatInline(hMatch[2])}</h${level}>`);
+            continue;
+          }
+          const bqMatch = line.match(/^&gt;\s?(.*)$/);
+          if (bqMatch) {
+            closeLists();
+            out.push(`<blockquote>${formatInline(bqMatch[1])}</blockquote>`);
+            continue;
+          }
+          const ulMatch = line.match(/^\s*[-*]\s+(.+)$/);
+          if (ulMatch) {
+            if (inOl) { out.push('</ol>'); inOl = false; }
+            if (!inUl) { out.push('<ul>'); inUl = true; }
+            out.push(`<li>${formatInline(ulMatch[1])}</li>`);
+            continue;
+          }
+          const olMatch = line.match(/^\s*\d+\.\s+(.+)$/);
+          if (olMatch) {
+            if (inUl) { out.push('</ul>'); inUl = false; }
+            if (!inOl) { out.push('<ol>'); inOl = true; }
+            out.push(`<li>${formatInline(olMatch[1])}</li>`);
+            continue;
+          }
+
+          closeLists();
+          if (line.trim() === '') {
+            out.push('');
+          } else {
+            out.push(`<p>${formatInline(line)}</p>`);
+          }
+        }
+        closeLists();
+
+        let html = out.join('\n');
+        html = html.replace(/@@INLINECODE_(\d+)@@/g, (_, idx) => inlineCodes[idx]);
+        html = html.replace(/@@CODEBLOCK_(\d+)@@/g, (_, idx) => codeBlocks[idx]);
+        return html;
+      }
+
+      function formatInline(str) {
+        // 链接（仅允许 http/https，防止 javascript: 注入）
+        str = str.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+        // 粗体与斜体
+        str = str.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        str = str.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+        return str;
+      }
+
+      // ---------- Web Crypto 本地 AES-256-GCM 加密 ----------
+      function bufToBase64(buf) {
+        const bytes = new Uint8Array(buf);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary);
+      }
+
+      function base64ToBuf(b64) {
+        const binary = atob(b64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return bytes;
+      }
+
+      async function deriveKey(password, salt) {
+        const enc = new TextEncoder();
+        const keyMaterial = await crypto.subtle.importKey(
+          'raw',
+          enc.encode(password),
+          { name: 'PBKDF2' },
+          false,
+          ['deriveKey']
+        );
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+          keyMaterial,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      }
+
+      async function encryptPayload(dataObj, password) {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const key = await deriveKey(password, salt);
+        const encoded = new TextEncoder().encode(JSON.stringify(dataObj));
+        const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
+        return {
+          encrypted: true,
+          salt: bufToBase64(salt),
+          iv: bufToBase64(iv),
+          data: bufToBase64(cipherBuf)
+        };
+      }
+
+      async function decryptPayload(payload, password) {
+        const salt = base64ToBuf(payload.salt);
+        const iv = base64ToBuf(payload.iv);
+        const cipherBytes = base64ToBuf(payload.data);
+        const key = await deriveKey(password, salt);
+        const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipherBytes);
+        return JSON.parse(new TextDecoder().decode(plainBuf));
+      }
+
+      // ---------- 存储读写 ----------
+      async function saveStorage() {
+        try {
+          if (sessionPassword) {
+            const encryptedObj = await encryptPayload({ items }, sessionPassword);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(encryptedObj));
+          } else {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ encrypted: false, items }));
+          }
+          updateSecurityUI();
+        } catch (err) {
+          console.error(err);
+          showToast('保存失败，请检查浏览器存储权限');
+        }
+      }
+
+      function loadInitialStorage() {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          items = [];
+          renderQueue();
+          updateSecurityUI();
+          return;
+        }
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed.encrypted) {
+            unlockOverlay.classList.add('show');
+            setTimeout(() => unlockPassword.focus(), 50);
+          } else {
+            items = Array.isArray(parsed.items) ? parsed.items : [];
+            renderQueue();
+          }
+          updateSecurityUI();
+        } catch (e) {
+          items = [];
+          renderQueue();
+        }
+      }
+
+      function updateSecurityUI() {
+        if (sessionPassword) {
+          securityBadge.textContent = 'AES-256 本地已加密';
+          btnLockNow.style.display = 'inline-flex';
+          btnToggleLockModal.textContent = '🔑 修改/关闭密码';
+        } else {
+          securityBadge.textContent = '纯本地离线 · 零上传';
+          btnLockNow.style.display = 'none';
+          btnToggleLockModal.textContent = '🔒 密码保护';
+        }
+      }
+
+      // ---------- 格式与输入控制 ----------
+      function setActiveFormat(fmt) {
+        activeFormat = fmt;
+        fmtMarkdown.classList.toggle('active', fmt === 'markdown');
+        fmtText.classList.toggle('active', fmt === 'text');
+      }
+
+      fmtMarkdown.onclick = () => setActiveFormat('markdown');
+      fmtText.onclick = () => setActiveFormat('text');
+
+      btnPaste.onclick = async () => {
+        try {
+          const text = await navigator.clipboard.readText();
+          if (!text) {
+            showToast('剪贴板为空');
+            return;
+          }
+          const start = promptInput.selectionStart;
+          const end = promptInput.selectionEnd;
+          const val = promptInput.value;
+          promptInput.value = val.slice(0, start) + text + val.slice(end);
+          promptInput.focus();
+          showToast('已粘贴剪贴板内容');
+        } catch (err) {
+          promptInput.focus();
+          showToast('浏览器限制读取剪贴板，请直接按 Ctrl+V / Cmd+V 粘贴');
+        }
+      };
+
+      btnClearInput.onclick = () => {
+        promptInput.value = '';
+        promptInput.focus();
+      };
+
+      function resetComposer() {
+        editingId = null;
+        promptInput.value = '';
+        btnSavePrompt.textContent = '➕ 存入问题队列';
+        btnCancelEdit.style.display = 'none';
+        editHint.textContent = '提示：支持拖拽卡片左侧把手或点击上下箭头调整提问顺序';
+      }
+
+      btnCancelEdit.onclick = resetComposer;
+
+      async function handleSavePrompt() {
+        const content = promptInput.value.trim();
+        if (!content) {
+          showToast('请先输入或粘贴问题内容');
+          promptInput.focus();
+          return;
+        }
+
+        if (editingId) {
+          const target = items.find(x => x.id === editingId);
+          if (target) {
+            target.content = content;
+            target.format = activeFormat;
+            target.updatedAt = Date.now();
+          }
+          showToast('问题已更新');
+        } else {
+          items.push({
+            id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            format: activeFormat,
+            content,
+            viewRaw: false,
+            createdAt: Date.now()
+          });
+          showToast('已存入待问队列');
+        }
+
+        resetComposer();
+        await saveStorage();
+        renderQueue();
+      }
+
+      btnSavePrompt.onclick = handleSavePrompt;
+
+      promptInput.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          handleSavePrompt();
+        }
+      });
+
+      // ---------- 队列操作（复制、删除、排序、编辑） ----------
+      async function copyText(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('已复制到剪贴板，可直接粘贴给 Gemini');
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('已复制到剪贴板');
+        }
+      }
+
+      async function moveItem(fromIndex, toIndex) {
+        if (toIndex < 0 || toIndex >= items.length || fromIndex === toIndex) return;
+        const [moved] = items.splice(fromIndex, 1);
+        items.splice(toIndex, 0, moved);
+        await saveStorage();
+        renderQueue();
+      }
+
+      async function deleteItem(index) {
+        const [removed] = items.splice(index, 1);
+        lastDeleted = { item: removed, index };
+        if (editingId === removed.id) resetComposer();
+        await saveStorage();
+        renderQueue();
+        showToast('已删除该问题', async () => {
+          if (!lastDeleted) return;
+          items.splice(lastDeleted.index, 0, lastDeleted.item);
+          lastDeleted = null;
+          await saveStorage();
+          renderQueue();
+        });
+      }
+
+      function renderQueue() {
+        countNum.textContent = items.length;
+        queueList.innerHTML = '';
+
+        if (items.length === 0) {
+          queueList.innerHTML = `
+            <div class="empty-state">
+              暂无待问问题。<br/>
+              当 Gemini 额度暂时用完时，先把灵感和问题存到这里吧！
+            </div>
+          `;
+          return;
+        }
+
+        items.forEach((item, index) => {
+          const card = document.createElement('div');
+          card.className = 'card';
+          card.dataset.index = index;
+
+          // 顶部元信息与按钮
+          const top = document.createElement('div');
+          top.className = 'card-top';
+
+          const meta = document.createElement('div');
+          meta.className = 'card-meta';
+
+          const handle = document.createElement('span');
+          handle.className = 'drag-handle';
+          handle.textContent = '⋮⋮ 拖拽';
+          handle.title = '按住拖拽排序';
+          handle.addEventListener('mousedown', () => { card.draggable = true; });
+          handle.addEventListener('mouseup', () => { card.draggable = false; });
+
+          const orderSpan = document.createElement('span');
+          orderSpan.className = 'order-num';
+          orderSpan.textContent = `#${index + 1}`;
+
+          const tag = document.createElement('span');
+          tag.className = item.format === 'markdown' ? 'tag' : 'tag text';
+          tag.textContent = item.format === 'markdown' ? 'Markdown' : '纯文本';
+
+          const timeSpan = document.createElement('span');
+          timeSpan.textContent = new Date(item.createdAt).toLocaleString('zh-CN', {
+            month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+          });
+
+          meta.append(handle, orderSpan, tag, timeSpan);
+
+          const actions = document.createElement('div');
+          actions.className = 'card-actions';
+
+          const btnCopy = document.createElement('button');
+          btnCopy.textContent = '📋 复制';
+          btnCopy.onclick = () => copyText(item.content);
+
+          actions.appendChild(btnCopy);
+
+          if (item.format === 'markdown') {
+            const btnRaw = document.createElement('button');
+            btnRaw.textContent = item.viewRaw ? '👁️ 预览' : '📝 源码';
+            btnRaw.onclick = () => {
+              item.viewRaw = !item.viewRaw;
+              renderQueue();
+            };
+            actions.appendChild(btnRaw);
+          }
+
+          const btnEdit = document.createElement('button');
+          btnEdit.textContent = '✏️ 编辑';
+          btnEdit.onclick = () => {
+            editingId = item.id;
+            promptInput.value = item.content;
+            setActiveFormat(item.format);
+            btnSavePrompt.textContent = '💾 保存修改';
+            btnCancelEdit.style.display = 'inline-flex';
+            editHint.textContent = `正在编辑队列中的第 #${index + 1} 个问题`;
+            promptInput.focus();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          };
+
+          const btnTop = document.createElement('button');
+          btnTop.textContent = '⏫ 置顶';
+          btnTop.disabled = index === 0;
+          btnTop.onclick = () => moveItem(index, 0);
+
+          const btnUp = document.createElement('button');
+          btnUp.textContent = '↑';
+          btnUp.title = '上移一位';
+          btnUp.disabled = index === 0;
+          btnUp.onclick = () => moveItem(index, index - 1);
+
+          const btnDown = document.createElement('button');
+          btnDown.textContent = '↓';
+          btnDown.title = '下移一位';
+          btnDown.disabled = index === items.length - 1;
+          btnDown.onclick = () => moveItem(index, index + 1);
+
+          const btnDel = document.createElement('button');
+          btnDel.className = 'danger';
+          btnDel.textContent = '🗑️ 删除';
+          btnDel.onclick = () => deleteItem(index);
+
+          actions.append(btnEdit, btnTop, btnUp, btnDown, btnDel);
+          top.append(meta, actions);
+
+          // 正文展示
+          const body = document.createElement('div');
+          body.className = 'card-body';
+
+          if (item.format === 'markdown' && !item.viewRaw) {
+            body.classList.add('md-content');
+            body.innerHTML = renderMarkdownSafe(item.content);
+          } else if (item.format === 'markdown' && item.viewRaw) {
+            const pre = document.createElement('pre');
+            pre.className = 'raw-content';
+            pre.textContent = item.content;
+            body.appendChild(pre);
+          } else {
+            const pre = document.createElement('pre');
+            pre.className = 'plain-content';
+            pre.textContent = item.content;
+            body.appendChild(pre);
+          }
+
+          card.append(top, body);
+
+          // 拖拽事件
+          card.addEventListener('dragstart', (e) => {
+            dragFromIndex = index;
+            card.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+          });
+          card.addEventListener('dragend', () => {
+            card.draggable = false;
+            card.classList.remove('dragging');
+            document.querySelectorAll('.card.drag-over').forEach(el => el.classList.remove('drag-over'));
+          });
+          card.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (dragFromIndex !== null && dragFromIndex !== index) {
+              card.classList.add('drag-over');
+            }
+          });
+          card.addEventListener('dragleave', () => {
+            card.classList.remove('drag-over');
+          });
+          card.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            card.classList.remove('drag-over');
+            if (dragFromIndex !== null && dragFromIndex !== index) {
+              const from = dragFromIndex;
+              dragFromIndex = null;
+              await moveItem(from, index);
+            }
+          });
+
+          queueList.appendChild(card);
+        });
+      }
+
+      // ---------- 密码保护与锁定 ----------
+      btnToggleLockModal.onclick = () => {
+        if (!window.crypto || !window.crypto.subtle) {
+          alert('当前运行环境不支持 Web Crypto 加密（请使用 https://、localhost 或本地 file:// 打开）。');
+          return;
+        }
+        newPasswordInput.value = '';
+        confirmPasswordInput.value = '';
+        passwordModal.classList.add('show');
+        setTimeout(() => newPasswordInput.focus(), 50);
+      };
+
+      btnClosePwdModal.onclick = () => passwordModal.classList.remove('show');
+
+      btnSavePwd.onclick = async () => {
+        const pwd = newPasswordInput.value;
+        const confirmPwd = confirmPasswordInput.value;
+        if (pwd !== confirmPwd) {
+          showToast('两次输入的密码不一致');
+          return;
+        }
+        sessionPassword = pwd ? pwd : null;
+        await saveStorage();
+        passwordModal.classList.remove('show');
+        showToast(sessionPassword ? '已启用 AES-256 本地加密保护' : '已取消密码保护（仍为纯本地存储）');
+      };
+
+      btnLockNow.onclick = () => {
+        if (!sessionPassword) return;
+        // 清空内存数据并展示锁屏
+        items = [];
+        sessionPassword = null;
+        resetComposer();
+        renderQueue();
+        unlockPassword.value = '';
+        unlockOverlay.classList.add('show');
+        setTimeout(() => unlockPassword.focus(), 50);
+      };
+
+      async function handleUnlock() {
+        const pwd = unlockPassword.value;
+        if (!pwd) return;
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          const decrypted = await decryptPayload(raw, pwd);
+          items = Array.isArray(decrypted.items) ? decrypted.items : [];
+          sessionPassword = pwd;
+          unlockPassword.value = '';
+          unlockOverlay.classList.remove('show');
+          updateSecurityUI();
+          renderQueue();
+          showToast('解锁成功');
+        } catch {
+          showToast('密码错误，无法解密数据');
+          unlockPassword.select();
+        }
+      }
+
+      btnUnlockSubmit.onclick = handleUnlock;
+      unlockPassword.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleUnlock();
+      });
+
+      btnUnlockReset.onclick = () => {
+        if (confirm('忘记密码将无法恢复已加密的内容。确定要彻底清空本地数据并重置吗？')) {
+          localStorage.removeItem(STORAGE_KEY);
+          items = [];
+          sessionPassword = null;
+          unlockOverlay.classList.remove('show');
+          updateSecurityUI();
+          renderQueue();
+          showToast('已重置本地保险库');
+        }
+      };
+
+      // ---------- 导入 / 导出 / 清空 ----------
+      btnExport.onclick = () => {
+        if (items.length === 0) {
+          showToast('当前队列为空，无需导出');
+          return;
+        }
+        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), items }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `gemini-queue-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('已导出 JSON 备份文件');
+      };
+
+      btnImport.onclick = () => importFileInput.click();
+
+      importFileInput.onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          if (!Array.isArray(parsed.items)) throw new Error('Invalid format');
+          items = [...items, ...parsed.items];
+          await saveStorage();
+          renderQueue();
+          showToast(`成功导入 ${parsed.items.length} 条问题`);
+        } catch {
+          showToast('导入失败：文件格式不正确');
+        } finally {
+          importFileInput.value = '';
+        }
+      };
+
+      btnClearAll.onclick = async () => {
+        if (items.length === 0) return;
+        if (confirm(`确定要彻底清空全部 ${items.length} 条待问问题吗？此操作不可恢复。`)) {
+          items = [];
+          resetComposer();
+          await saveStorage();
+          renderQueue();
+          showToast('已清空全部问题');
+        }
+      };
+
+      // 启动加载
+      loadInitialStorage();
+    })();
+  </script>
+</body>
+</html>
